@@ -199,22 +199,22 @@
       </div>
 
       <div id="photo-preview-box" class="hidden-el space-y-2">
-        <img id="photo-preview" class="w-full rounded-xl border-2 border-emerald-500 shadow-sm" />
+        <img id="photo-preview" class="w-full max-h-64 object-contain bg-slate-900 rounded-xl border-2 border-emerald-500 shadow-sm" />
         <div id="photo-dark-warning" class="hidden-el bg-red-50 border border-red-300 text-red-800 text-xs font-bold p-2.5 rounded-xl">
           ⚠️ Ảnh chụp quá tối hoặc bị che ống kính! Vui lòng chụp lại ở nơi đủ sáng.
         </div>
         <div class="flex gap-2">
-          <button onclick="openCamera()" class="flex-1 py-2.5 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm">📷 Chụp lại (Web)</button>
-          <button onclick="triggerNativeCamera()" class="flex-1 py-2.5 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm">📱 Chụp bằng máy</button>
+          <button onclick="smartOpenCamera()" class="flex-1 py-2.5 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm">📸 Chụp lại ảnh</button>
+          <button onclick="openCamera()" class="px-3 py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs">Camera Web</button>
         </div>
       </div>
 
       <div id="camera-action-buttons" class="space-y-2">
-        <button id="btn-open-camera" onclick="openCamera()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xl font-extrabold py-5 rounded-2xl shadow-lg transition">
-          📷 BẤM CHỤP ẢNH ĐIỂM DANH
+        <button id="btn-open-camera" onclick="smartOpenCamera()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xl font-extrabold py-5 rounded-2xl shadow-lg transition">
+          📸 CHỤP ẢNH ĐIỂM DANH
         </button>
-        <button id="btn-native-camera" onclick="triggerNativeCamera()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2.5 rounded-xl border border-slate-300">
-          📱 Hoặc mở Camera gốc điện thoại (dùng khi Zalo chặn)
+        <button id="btn-web-camera" onclick="openCamera()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold py-2 rounded-xl border border-slate-200">
+          🎥 Mở camera trực tiếp trên trình duyệt
         </button>
         <input id="native-camera-input" type="file" accept="image/*" capture="environment" class="hidden-el" onchange="handleNativePhoto(event)" />
       </div>
@@ -265,12 +265,12 @@
           <div class="text-base font-extrabold">CÔNG AN XÃ PHÚ LÂM <span id="db-mode-badge" class="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-white/15 font-semibold"></span></div>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button onclick="switchAdminTab('logs')" id="tab-btn-logs" class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-400 text-slate-900">📋 Trực ban & Nhật ký</button>
-        <button onclick="switchAdminTab('checkpoints')" id="tab-btn-checkpoints" class="px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">📍 Chốt & In QR</button>
-        <button onclick="switchAdminTab('members')" id="tab-btn-members" class="px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">👥 Nhân sự (<span id="member-count-badge">76</span>)</button>
-        <button onclick="switchAdminTab('settings')" id="tab-btn-settings" class="px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">⚙️ Cài đặt</button>
-        <button onclick="goHome()" class="px-3 py-2 rounded-lg text-xs font-bold bg-red-600/80 hover:bg-red-600">Thoát</button>
+      <div class="flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0">
+        <button onclick="switchAdminTab('logs')" id="tab-btn-logs" class="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-amber-400 text-slate-900">📋 Trực ban & Nhật ký</button>
+        <button onclick="switchAdminTab('checkpoints')" id="tab-btn-checkpoints" class="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">📍 Chốt & In QR</button>
+        <button onclick="switchAdminTab('members')" id="tab-btn-members" class="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">👥 Nhân sự (<span id="member-count-badge">76</span>)</button>
+        <button onclick="switchAdminTab('settings')" id="tab-btn-settings" class="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">⚙️ Cài đặt</button>
+        <button onclick="goHome()" class="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-red-600/80 hover:bg-red-600">Thoát</button>
       </div>
     </div>
   </header>
@@ -363,8 +363,11 @@
         </div>
       </div>
 
-      <!-- Bảng nhật ký -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      <!-- Thẻ nhật ký trên điện thoại -->
+      <div id="admin-logs-cards" class="md:hidden space-y-2.5"></div>
+
+      <!-- Bảng nhật ký trên máy tính -->
+      <div class="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
             <tr class="bg-slate-800 text-white">

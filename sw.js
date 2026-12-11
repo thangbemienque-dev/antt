@@ -1,4 +1,4 @@
-const CACHE_NAME = "cax-phulam-antt-v3.2";
+const CACHE_NAME = "cax-phulam-antt-v3.3";
 const ASSETS = [
   "./",
   "./index.html",

@@ -58,9 +58,10 @@ const state = {
   currentGPS: null, // { lat, lng, accuracy }
   capturedPhoto: null,
   photoBrightness: 128,
-  facingMode: "user",
+  facingMode: "environment",
   stream: null,
-  lockedChotId: null
+  lockedChotId: null,
+  manualCheckpointSelected: false
 };
 
 // ======================================================================
@@ -436,6 +437,20 @@ window.refreshGPS = function () {
         lng: pos.coords.longitude,
         accuracy: Math.round(pos.coords.accuracy || 0)
       };
+      // Tự động chọn chốt gần nhất nếu không bị khóa bởi QR (?chot=) và người dùng chưa tự đổi chốt
+      if (!state.lockedChotId && !state.manualCheckpointSelected && state.checkpoints.length > 1) {
+        let bestCp = state.checkpoints[0];
+        let bestDist = Infinity;
+        state.checkpoints.forEach(c => {
+          const d = haversineMeters(state.currentGPS.lat, state.currentGPS.lng, c.lat, c.lng);
+          if (d < bestDist) {
+            bestDist = d;
+            bestCp = c;
+          }
+        });
+        const sel = document.getElementById("user-checkpoint-select");
+        if (sel && bestCp) sel.value = bestCp.id;
+      }
       updateGPSBadge();
     },
     err => {
@@ -460,7 +475,10 @@ function updateGPSBadge() {
     el.innerHTML = `<span class="text-red-600">⚠️ Ngoài phạm vi chốt (cách ${dist}m / cho phép ${cp.radius}m)</span><button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold shrink-0">Lấy lại</button>`;
   }
 }
-document.getElementById("user-checkpoint-select").addEventListener("change", updateGPSBadge);
+document.getElementById("user-checkpoint-select").addEventListener("change", () => {
+  state.manualCheckpointSelected = true;
+  updateGPSBadge();
+});
 
 // ======================================================================
 // MEMBER SELECTION (1-TAP CARD + ACCENT-INSENSITIVE SEARCH)
@@ -643,11 +661,22 @@ function showCapturedPreview(dataUrl) {
   document.getElementById("camera-action-buttons").classList.add("hidden-el");
   document.getElementById("photo-preview").src = dataUrl;
   document.getElementById("photo-preview-box").classList.remove("hidden-el");
-  document.getElementById("btn-submit-checkin").classList.remove("hidden-el");
+  const submitBtn = document.getElementById("btn-submit-checkin");
+  submitBtn.classList.remove("hidden-el");
   document
     .getElementById("photo-dark-warning")
     .classList.toggle("hidden-el", state.photoBrightness >= 22);
+  setTimeout(() => submitBtn.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
 }
+
+window.smartOpenCamera = function () {
+  const isMobile = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "");
+  if (isMobile) {
+    triggerNativeCamera();
+  } else {
+    openCamera();
+  }
+};
 
 window.openCamera = async function () {
   stopCamera();
@@ -980,32 +1009,42 @@ window.renderAdminLogs = function () {
   ).length;
 
   const tbody = document.getElementById("admin-logs-tbody");
+  const cardsEl = document.getElementById("admin-logs-cards");
   if (!list.length) {
     tbody.innerHTML =
       '<tr><td colspan="7" class="p-6 text-center text-slate-400 font-semibold">Chưa có lượt điểm danh nào trong khoảng thời gian đã chọn.</td></tr>';
+    if (cardsEl) {
+      cardsEl.innerHTML =
+        '<div class="bg-white rounded-xl p-6 text-center text-slate-400 text-xs font-semibold border border-slate-200">Chưa có lượt điểm danh nào trong khoảng thời gian đã chọn.</div>';
+    }
     return;
   }
-  tbody.innerHTML = list
-    .map(l => {
-      let badge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Hợp lệ</span>';
-      if (l.status === "duplicate") {
-        badge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold" title="${l.note}">Trùng máy</span>`;
-      } else if (l.status === "out_of_range") {
-        badge = `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold" title="${l.note}">Lệch vị trí</span>`;
-      } else if (l.status === "warning") {
-        badge = `<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-bold" title="${l.note}">Cảnh báo</span>`;
-      }
-      const gpsInfo =
-        l.distance >= 9999
-          ? "N/A"
-          : `${l.distance}m${l.accuracy && l.accuracy < 9999 ? ` (±${l.accuracy}m)` : ""}`;
-      const mapLink =
-        l.userLat && l.userLng
-          ? `<div><a href="https://www.google.com/maps?q=${l.userLat},${l.userLng}" target="_blank" rel="noopener" class="text-[10px] font-bold underline ${
-              l.status === "out_of_range" ? "text-red-600" : "text-blue-600"
-            }">📍 ${l.userLat.toFixed(5)}, ${l.userLng.toFixed(5)}</a></div>`
-          : "";
-      return `<tr class="hover:bg-slate-50">
+
+  const enriched = list.map(l => {
+    let badge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Hợp lệ</span>';
+    if (l.status === "duplicate") {
+      badge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold" title="${l.note}">Trùng máy</span>`;
+    } else if (l.status === "out_of_range") {
+      badge = `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold" title="${l.note}">Lệch vị trí</span>`;
+    } else if (l.status === "warning") {
+      badge = `<span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 font-bold" title="${l.note}">Cảnh báo</span>`;
+    }
+    const gpsInfo =
+      l.distance >= 9999
+        ? "N/A"
+        : `${l.distance}m${l.accuracy && l.accuracy < 9999 ? ` (±${l.accuracy}m)` : ""}`;
+    const mapLink =
+      l.userLat && l.userLng
+        ? `<div><a href="https://www.google.com/maps?q=${l.userLat},${l.userLng}" target="_blank" rel="noopener" class="text-[10px] font-bold underline ${
+            l.status === "out_of_range" ? "text-red-600" : "text-blue-600"
+          }">📍 ${l.userLat.toFixed(5)}, ${l.userLng.toFixed(5)}</a></div>`
+        : "";
+    return { l, badge, gpsInfo, mapLink };
+  });
+
+  tbody.innerHTML = enriched
+    .map(
+      ({ l, badge, gpsInfo, mapLink }) => `<tr class="hover:bg-slate-50">
         <td class="p-2.5 font-semibold">${formatDateTimeVN(l.dateObj)}</td>
         <td class="p-2.5"><span class="bg-blue-50 text-blue-800 px-2 py-0.5 rounded font-bold">${l.shift}</span></td>
         <td class="p-2.5"><div class="font-bold text-slate-900">${l.memberName}</div><div class="text-[11px] text-slate-500">${l.memberAp || ""}</div>${
@@ -1020,9 +1059,42 @@ window.renderAdminLogs = function () {
           <button onclick="viewLogPhoto('${l.id}')" class="px-2.5 py-1 bg-blue-600 text-white rounded font-bold">Ảnh</button>
           <button onclick="deleteLog('${l.id}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold">Xóa</button>
         </td>
-      </tr>`;
-    })
+      </tr>`
+    )
     .join("");
+
+  if (cardsEl) {
+    cardsEl.innerHTML = enriched
+      .map(
+        ({ l, badge, gpsInfo, mapLink }) => `<div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm space-y-2 text-xs">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-sm text-slate-900">${l.memberName}</div>
+              <div class="text-[11px] text-slate-500">${l.memberAp || ""} • ${formatDateTimeVN(l.dateObj)}</div>
+              ${
+                l.substituteForName
+                  ? `<div class="text-[11px] font-bold text-blue-700 mt-0.5">🔄 Trực thay: ${l.substituteForName}</div>`
+                  : ""
+              }
+            </div>
+            ${badge}
+          </div>
+          <div class="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg p-2 border border-slate-100">
+            <div>
+              <div class="font-bold text-slate-800">📍 ${l.checkpointName}</div>
+              <div class="text-slate-500">Ca ${l.shift} • GPS: <b>${gpsInfo}</b></div>
+              ${mapLink}
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="viewLogPhoto('${l.id}')" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg font-bold">Ảnh</button>
+              <button onclick="deleteLog('${l.id}')" class="px-2.5 py-1.5 bg-red-100 text-red-700 rounded-lg font-bold">Xóa</button>
+            </div>
+          </div>
+          ${l.status !== "valid" ? `<div class="text-[11px] text-red-700 font-semibold">${l.note}</div>` : ""}
+        </div>`
+      )
+      .join("");
+  }
 };
 
 window.viewLogPhoto = function (id) {
