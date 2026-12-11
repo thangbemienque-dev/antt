@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f2544" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Công an xã Phú Lâm - Điểm danh QR ANTT v3</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./logo-bca.png" />
+  <link rel="apple-touch-icon" href="./logo-bca.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="./config.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    .hidden-el { display: none !important; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area {
+        position: static !important;
+        display: block !important;
+        background: #fff;
+        width: 100%;
+      }
+      .qr-print-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        padding: 12px;
+      }
+      .qr-card-print {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+<!-- BIỂU TRƯNG BỘ CÔNG AN CHUẨN -->
+<template id="cand-logo-tpl">
+  <img src="./logo-bca.png" alt="Logo Bộ Công an" class="w-28 h-24 mx-auto object-contain drop-shadow-sm" />
+</template>
+
+<!-- ====================================================================== -->
+<!-- 1. MÀN HÌNH CHÍNH                                                      -->
+<!-- ====================================================================== -->
+<section id="view-home" class="min-h-screen flex flex-col items-center justify-center p-5">
+  <div class="w-full max-w-2xl text-center">
+    <div id="home-logo" class="mb-3"></div>
+    <p class="text-sm font-bold tracking-widest text-amber-700 uppercase">CÔNG AN TP. ĐỒNG NAI</p>
+    <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mt-1">CÔNG AN XÃ PHÚ LÂM</h1>
+    <p class="text-slate-600 mt-2 text-base font-medium">Hệ thống Điểm danh QR Định vị Lực lượng ANTT cơ sở <span class="inline-block text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full align-middle">v3.0</span></p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-8">
+      <button onclick="openUserApp()" class="group text-left bg-white border-2 border-emerald-600 rounded-2xl p-6 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex flex-col justify-between min-h-[185px]">
+        <div>
+          <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl mb-4">📍</div>
+          <div class="text-2xl font-extrabold text-emerald-900">APP ĐIỂM DANH</div>
+          <div class="text-xs font-bold tracking-wider text-emerald-700 uppercase mt-1">DÀNH CHO LỰC LƯỢNG ANTT</div>
+        </div>
+        <div class="text-emerald-700 font-bold mt-6 group-hover:translate-x-1 transition">Mở App Điểm danh →</div>
+      </button>
+
+      <button onclick="openAdminPin()" class="group text-left bg-[#0f2544] border-2 border-[#0f2544] rounded-2xl p-6 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition flex flex-col justify-between min-h-[185px]">
+        <div>
+          <div class="w-12 h-12 rounded-xl bg-white/10 text-amber-400 flex items-center justify-center text-2xl mb-4">🛡️</div>
+          <div class="text-2xl font-extrabold text-white">APP QUẢN TRỊ</div>
+          <div class="text-xs font-bold tracking-wider text-amber-400 uppercase mt-1">DÀNH CHO CÔNG AN XÃ</div>
+        </div>
+        <div class="text-amber-400 font-bold mt-6 group-hover:translate-x-1 transition">Đăng nhập quản trị →</div>
+      </button>
+    </div>
+
+    <button id="btn-install-pwa" onclick="installPWA()" class="hidden-el mt-6 inline-flex items-center gap-2 px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-full shadow">
+      📲 Cài App vào màn hình chính điện thoại
+    </button>
+  </div>
+</section>
+
+<!-- ====================================================================== -->
+<!-- 2. APP ĐIỂM DANH (DÀNH CHO LỰC LƯỢNG ANTT)                             -->
+<!-- ====================================================================== -->
+<section id="view-user" class="hidden-el min-h-screen bg-slate-100 pb-12">
+  <header class="bg-[#0f2544] text-white px-4 py-3.5 shadow sticky top-0 z-20">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div id="user-logo" class="w-10 h-10 shrink-0"></div>
+        <div>
+          <div class="text-[11px] font-bold text-amber-400 uppercase tracking-wider">CÔNG AN TP. ĐỒNG NAI</div>
+          <div class="text-base font-extrabold leading-tight">CÔNG AN XÃ PHÚ LÂM</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="net-status-pill" class="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-500/25 text-emerald-200">Online</span>
+        <button id="btn-user-back" onclick="goHome()" class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg font-semibold">Trang chủ</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto p-4 space-y-4">
+    <!-- Cảnh báo trình duyệt nhúng Zalo -->
+    <div id="zalo-warning" class="hidden-el bg-amber-50 border-2 border-amber-400 rounded-2xl p-3.5 text-xs text-amber-950 space-y-2">
+      <div class="font-extrabold text-sm">⚠️ Đang mở trong trình duyệt Zalo</div>
+      <p>Zalo đôi khi chặn Camera trực tiếp hoặc GPS. Nếu không mở được camera, hãy bấm <b>Mở bằng trình duyệt</b> (dấu 3 chấm góc trên → Mở bằng Chrome/Safari) hoặc dùng nút <b>Chụp bằng Camera máy</b> bên dưới.</p>
+      <button onclick="copyCurrentUrl()" class="px-3 py-1.5 bg-amber-600 text-white font-bold rounded-lg">📋 Sao chép link mở Chrome/Safari</button>
+    </div>
+
+    <!-- Thanh hàng đợi Offline -->
+    <div id="offline-queue-bar" class="hidden-el bg-blue-50 border-2 border-blue-400 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+      <div class="text-xs font-bold text-blue-900">
+        📦 Có <span id="offline-queue-count">0</span> lượt điểm danh đang chờ mạng để gửi.
+      </div>
+      <button onclick="syncOfflineQueue(true)" class="px-3 py-1.5 bg-blue-700 text-white text-xs font-extrabold rounded-lg shrink-0">Đồng bộ ngay</button>
+    </div>
+
+    <!-- Thông tin chốt & GPS -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase text-slate-500">Chốt trực hiện tại</span>
+        <span id="user-shift-badge" class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full">Ca --</span>
+      </div>
+      <select id="user-checkpoint-select" class="w-full mt-2 text-lg font-bold bg-slate-50 border-2 border-slate-300 rounded-xl p-3 focus:border-emerald-600 outline-none"></select>
+      <div id="user-gps-status" class="mt-2.5 text-sm font-semibold flex items-center justify-between gap-2 bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-200">
+        <span>📡 Đang lấy tọa độ GPS...</span>
+        <button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold shrink-0">Lấy lại</button>
+      </div>
+    </div>
+
+    <!-- 1. Chọn tên thành viên (Thẻ 1 chạm + Tìm không dấu) -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between">
+        <label class="text-base font-extrabold text-slate-800">1. Đồng chí điểm danh</label>
+        <button onclick="toggleQuickAddMember()" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">+ Thêm người mới</button>
+      </div>
+
+      <!-- Thẻ 1 chạm khi đã nhớ tên -->
+      <div id="user-remembered-card" class="hidden-el bg-emerald-50 border-2 border-emerald-500 rounded-xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] font-bold uppercase text-emerald-700">Đã ghi nhớ trên máy này</div>
+          <div id="remembered-name" class="text-xl font-extrabold text-emerald-950">--</div>
+          <div id="remembered-meta" class="text-xs font-semibold text-emerald-800">--</div>
+        </div>
+        <button onclick="showMemberPicker()" class="px-3 py-2 bg-white border border-emerald-400 text-emerald-900 font-bold rounded-xl text-xs shrink-0 shadow-sm">Đổi người</button>
+      </div>
+
+      <!-- Bộ chọn danh sách (ẩn khi đã có thẻ nhớ, mở khi bấm Đổi người) -->
+      <div id="user-member-picker" class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="user-ap-filter" onchange="renderUserMemberOptions()" class="text-sm bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-semibold">
+            <option value="">Tất cả 8 ấp</option>
+          </select>
+          <input id="user-search-member" oninput="renderUserMemberOptions()" placeholder="Tìm tên (không dấu)..." class="text-sm bg-slate-50 border border-slate-300 rounded-xl p-2.5" />
+        </div>
+        <select id="user-member-select" onchange="onSelectMemberChange()" class="w-full text-lg font-bold bg-emerald-50/50 border-2 border-emerald-600 rounded-xl p-3 text-slate-900"></select>
+      </div>
+
+      <!-- Form thêm nhanh thành viên mới -->
+      <div id="quick-add-box" class="hidden-el bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2">
+        <div class="text-sm font-bold text-amber-900">Thêm người điểm danh mới</div>
+        <input id="qa-name" placeholder="Họ và tên *" class="w-full p-2.5 rounded-lg border border-amber-300 text-base bg-white" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="qa-dob" placeholder="Năm sinh (VD: 1995)" class="p-2.5 rounded-lg border border-amber-300 text-sm bg-white" />
+          <select id="qa-ap" class="p-2.5 rounded-lg border border-amber-300 text-sm bg-white"></select>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="submitQuickAddMember()" class="flex-1 bg-emerald-700 text-white font-bold py-2 rounded-lg text-sm">Lưu & Chọn</button>
+          <button onclick="toggleQuickAddMember()" class="px-4 bg-slate-200 text-slate-700 font-bold py-2 rounded-lg text-sm">Hủy</button>
+        </div>
+      </div>
+
+      <!-- Tùy chọn trực thay cho đồng chí khác -->
+      <div class="pt-2 border-t border-slate-100 space-y-2">
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+          <input id="user-sub-toggle" type="checkbox" onchange="toggleSubCheckin()" class="w-4 h-4 accent-emerald-600 rounded" />
+          <span>🔄 Trực thay cho đồng chí khác</span>
+        </label>
+        <div id="user-sub-box" class="hidden-el bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+          <input id="user-sub-search" oninput="renderSubMemberOptions()" placeholder="Tìm tên đồng chí được trực thay..." class="w-full p-2 rounded-lg border border-blue-300 text-xs bg-white" />
+          <select id="user-sub-select" class="w-full p-2.5 rounded-lg border border-blue-400 text-sm font-bold bg-white text-slate-900"></select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Chụp ảnh trực tiếp -->
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+      <div class="text-base font-extrabold text-slate-800">2. Chụp ảnh tại chốt trực</div>
+
+      <div id="camera-container" class="hidden-el space-y-2">
+        <video id="camera-video" autoplay playsinline class="w-full rounded-xl bg-black max-h-72 object-cover"></video>
+        <div class="flex gap-2">
+          <button onclick="capturePhoto()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xl font-extrabold py-4 rounded-xl shadow">📸 CHỤP ẢNH</button>
+          <button onclick="switchCamera()" class="px-4 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm">Đổi cam</button>
+        </div>
+      </div>
+
+      <div id="photo-preview-box" class="hidden-el space-y-2">
+        <img id="photo-preview" class="w-full rounded-xl border-2 border-emerald-500 shadow-sm" />
+        <div id="photo-dark-warning" class="hidden-el bg-red-50 border border-red-300 text-red-800 text-xs font-bold p-2.5 rounded-xl">
+          ⚠️ Ảnh chụp quá tối hoặc bị che ống kính! Vui lòng chụp lại ở nơi đủ sáng.
+        </div>
+        <div class="flex gap-2">
+          <button onclick="openCamera()" class="flex-1 py-2.5 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm">📷 Chụp lại (Web)</button>
+          <button onclick="triggerNativeCamera()" class="flex-1 py-2.5 bg-slate-200 text-slate-800 font-bold rounded-xl text-sm">📱 Chụp bằng máy</button>
+        </div>
+      </div>
+
+      <div id="camera-action-buttons" class="space-y-2">
+        <button id="btn-open-camera" onclick="openCamera()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xl font-extrabold py-5 rounded-2xl shadow-lg transition">
+          📷 BẤM CHỤP ẢNH ĐIỂM DANH
+        </button>
+        <button id="btn-native-camera" onclick="triggerNativeCamera()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2.5 rounded-xl border border-slate-300">
+          📱 Hoặc mở Camera gốc điện thoại (dùng khi Zalo chặn)
+        </button>
+        <input id="native-camera-input" type="file" accept="image/*" capture="environment" class="hidden-el" onchange="handleNativePhoto(event)" />
+      </div>
+
+      <button id="btn-submit-checkin" onclick="submitCheckin()" class="hidden-el w-full bg-[#0f2544] hover:bg-slate-800 disabled:opacity-50 text-amber-400 text-xl font-extrabold py-5 rounded-2xl shadow-lg transition">
+        ✅ XÁC NHẬN GỬI ĐIỂM DANH
+      </button>
+    </div>
+
+    <!-- Thông báo thành công -->
+    <div id="checkin-success" class="hidden-el bg-emerald-50 border-2 border-emerald-600 rounded-2xl p-6 text-center space-y-2">
+      <div class="text-5xl">✅</div>
+      <div id="success-title" class="text-2xl font-extrabold text-emerald-800">ĐÃ ĐIỂM DANH THÀNH CÔNG</div>
+      <div id="success-detail" class="text-sm text-emerald-900 font-medium"></div>
+      <button onclick="resetCheckinUI()" class="mt-3 px-6 py-2.5 bg-emerald-700 text-white font-bold rounded-xl">Điểm danh lượt mới</button>
+    </div>
+  </main>
+</section>
+
+<!-- ====================================================================== -->
+<!-- 3. MODAL NHẬP MÃ PIN QUẢN TRỊ                                          -->
+<!-- ====================================================================== -->
+<div id="modal-pin" class="hidden-el fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-4">
+    <div class="text-center">
+      <div class="text-lg font-extrabold text-slate-900">ĐĂNG NHẬP QUẢN TRỊ</div>
+      <div class="text-xs text-slate-500 mt-1">Công an xã Phú Lâm - TP. Đồng Nai</div>
+    </div>
+    <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Nhập mã PIN" class="w-full text-center text-2xl tracking-[0.4em] font-bold border-2 border-slate-300 focus:border-[#0f2544] rounded-xl p-3 outline-none" onkeydown="if(event.key==='Enter') verifyPin()" />
+    <div id="pin-error" class="hidden-el text-xs text-red-600 font-bold text-center">Mã PIN không chính xác.</div>
+    <div class="flex gap-2">
+      <button onclick="closeAdminPin()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl">Hủy</button>
+      <button onclick="verifyPin()" class="flex-1 py-3 bg-[#0f2544] hover:bg-slate-800 text-amber-400 font-bold rounded-xl">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- 4. APP QUẢN TRỊ (DÀNH CHO CÔNG AN XÃ PHÚ LÂM)                          -->
+<!-- ====================================================================== -->
+<section id="view-admin" class="hidden-el min-h-screen bg-slate-100 pb-12">
+  <header class="bg-[#0f2544] text-white px-4 py-3.5 shadow sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="admin-logo" class="w-10 h-10 shrink-0"></div>
+        <div>
+          <div class="text-[11px] font-bold text-amber-400 uppercase tracking-wider">CÔNG AN TP. ĐỒNG NAI • QUẢN TRỊ ANTT</div>
+          <div class="text-base font-extrabold">CÔNG AN XÃ PHÚ LÂM <span id="db-mode-badge" class="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-white/15 font-semibold"></span></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="switchAdminTab('logs')" id="tab-btn-logs" class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-400 text-slate-900">📋 Trực ban & Nhật ký</button>
+        <button onclick="switchAdminTab('checkpoints')" id="tab-btn-checkpoints" class="px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">📍 Chốt & In QR</button>
+        <button onclick="switchAdminTab('members')" id="tab-btn-members" class="px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">👥 Nhân sự (<span id="member-count-badge">76</span>)</button>
+        <button onclick="switchAdminTab('settings')" id="tab-btn-settings" class="px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-white/20">⚙️ Cài đặt</button>
+        <button onclick="goHome()" class="px-3 py-2 rounded-lg text-xs font-bold bg-red-600/80 hover:bg-red-600">Thoát</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 space-y-4">
+    <!-- TAB 1: TRỰC BAN & NHẬT KÝ -->
+    <div id="admin-tab-logs" class="space-y-4">
+      <!-- Bảng kiểm soát nhanh theo Ca hiện tại -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-extrabold text-slate-900">🎯 Kiểm soát chốt trực theo Ca</div>
+            <div class="text-xs text-slate-500">Tự động đối chiếu chốt nào đã có người điểm danh hoặc còn trống</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="date" id="matrix-date" onchange="renderDutyMatrix()" class="border border-slate-300 rounded-lg p-1.5 text-xs font-bold" />
+            <select id="matrix-shift" onchange="renderDutyMatrix()" class="border border-slate-300 rounded-lg p-1.5 text-xs font-bold"></select>
+          </div>
+        </div>
+        <div id="duty-matrix-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      </div>
+
+      <!-- Thẻ thống kê nhanh -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500 uppercase">Tổng lượt điểm danh</div>
+          <div id="stat-total" class="text-3xl font-extrabold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-emerald-50 rounded-xl p-4 border border-emerald-200 shadow-sm">
+          <div class="text-xs font-bold text-emerald-700 uppercase">Hợp lệ (Đúng chốt)</div>
+          <div id="stat-valid" class="text-3xl font-extrabold text-emerald-700 mt-1">0</div>
+        </div>
+        <div class="bg-amber-50 rounded-xl p-4 border border-amber-200 shadow-sm">
+          <div class="text-xs font-bold text-amber-700 uppercase">Cảnh báo trùng máy</div>
+          <div id="stat-dup" class="text-3xl font-extrabold text-amber-700 mt-1">0</div>
+        </div>
+        <div class="bg-red-50 rounded-xl p-4 border border-red-200 shadow-sm">
+          <div class="text-xs font-bold text-red-700 uppercase">Lệch GPS / Bất thường</div>
+          <div id="stat-out" class="text-3xl font-extrabold text-red-700 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Bộ lọc -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setDatePreset('today')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 rounded-lg">Hôm nay</button>
+            <button onclick="setDatePreset('7days')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 rounded-lg">7 ngày qua</button>
+            <button onclick="setDatePreset('month')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 rounded-lg">Tháng này</button>
+            <button onclick="setDatePreset('all')" class="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 rounded-lg">Tất cả</button>
+          </div>
+          <button onclick="exportExcelReport()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold rounded-lg shadow-sm">📥 Xuất Báo cáo Excel (3 Sheet - KH 509)</button>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2">
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Từ ngày</label>
+            <input type="date" id="filter-from" onchange="onDateRangeChange()" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Đến ngày</label>
+            <input type="date" id="filter-to" onchange="onDateRangeChange()" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Ca trực</label>
+            <select id="filter-shift" onchange="renderAdminLogs()" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-semibold">
+              <option value="">Tất cả 8 ca</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Chốt trực</label>
+            <select id="filter-checkpoint" onchange="renderAdminLogs()" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-semibold">
+              <option value="">Tất cả chốt</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Trạng thái</label>
+            <select id="filter-status" onchange="renderAdminLogs()" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-semibold">
+              <option value="">Tất cả trạng thái</option>
+              <option value="valid">Hợp lệ</option>
+              <option value="duplicate">Trùng điện thoại</option>
+              <option value="out_of_range">Lệch vị trí GPS</option>
+              <option value="warning">GPS yếu / Ảnh tối</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Tìm tên đồng chí</label>
+            <input id="filter-member-search" oninput="renderAdminLogs()" placeholder="Gõ tên..." class="w-full border border-slate-300 rounded-lg p-2 text-xs" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng nhật ký -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-800 text-white">
+              <th class="p-3">Ngày & Giờ chuẩn</th>
+              <th class="p-3">Ca trực</th>
+              <th class="p-3">Họ và tên (Ấp)</th>
+              <th class="p-3">Chốt trực</th>
+              <th class="p-3 text-center">GPS / Sai số</th>
+              <th class="p-3 text-center">Trạng thái</th>
+              <th class="p-3 text-center">Ảnh & Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="admin-logs-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2: QUẢN LÝ CHỐT & IN MÃ QR -->
+    <div id="admin-tab-checkpoints" class="hidden-el grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm space-y-3 h-fit">
+        <div class="flex items-center justify-between">
+          <div id="cp-form-title" class="text-base font-extrabold text-slate-900">Tạo chốt trực mới</div>
+          <button id="cp-cancel-edit" onclick="cancelEditCheckpoint()" class="hidden-el text-xs font-bold text-slate-500 underline">Hủy sửa</button>
+        </div>
+        <input type="hidden" id="cp-edit-id" value="" />
+        <input id="cp-name" placeholder="Tên chốt (VD: Chốt Chợ Phú Lâm)" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+        <input id="cp-address" placeholder="Địa chỉ / Mô tả vị trí" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="cp-lat" type="number" step="any" placeholder="Vĩ độ (Lat)" class="border border-slate-300 rounded-lg p-2.5 text-sm" />
+          <input id="cp-lng" type="number" step="any" placeholder="Kinh độ (Lng)" class="border border-slate-300 rounded-lg p-2.5 text-sm" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="fillCurrentGPSForCP()" class="flex-1 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold">📡 Lấy tọa độ hiện tại</button>
+          <input id="cp-radius" type="number" value="50" class="w-24 border border-slate-300 rounded-lg p-2 text-sm text-center font-bold" title="Bán kính (mét)" />
+          <span class="text-xs text-slate-500 font-bold">mét</span>
+        </div>
+        <button id="cp-submit-btn" onclick="saveCheckpoint()" class="w-full py-3 bg-[#0f2544] text-amber-400 font-extrabold rounded-xl text-sm">+ Thêm chốt trực</button>
+        <hr class="border-slate-200" />
+        <button onclick="printAllQRs()" class="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-xl text-xs">🖨️ In TẤT CẢ thẻ QR (Khổ A4)</button>
+      </div>
+
+      <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3" id="checkpoints-list"></div>
+    </div>
+
+    <!-- TAB 3: QUẢN LÝ NHÂN SỰ ANTT (76 Đ/C THEO QĐ 2267) -->
+    <div id="admin-tab-members" class="hidden-el space-y-4">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
+        <input type="hidden" id="mem-edit-id" value="" />
+        <div class="md:col-span-2">
+          <label class="text-[11px] font-bold text-slate-500">Họ và tên *</label>
+          <input id="mem-name" placeholder="Nguyễn Văn A" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">Năm sinh</label>
+          <input id="mem-dob" placeholder="1990" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">Chức vụ</label>
+          <select id="mem-role" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+            <option>Tổ viên</option>
+            <option>Tổ phó</option>
+            <option>Tổ trưởng</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-500">Địa bàn Ấp</label>
+          <select id="mem-ap" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></select>
+        </div>
+        <div class="flex gap-1">
+          <button id="mem-submit-btn" onclick="saveMemberAdmin()" class="flex-1 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-lg text-sm">+ Thêm đ/c</button>
+          <button id="mem-cancel-edit" onclick="cancelEditMember()" class="hidden-el px-2.5 py-2 bg-slate-200 text-slate-700 font-bold rounded-lg text-xs">Hủy</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex gap-2">
+            <select id="admin-mem-ap-filter" onchange="renderAdminMembers()" class="border border-slate-300 rounded-lg p-2 text-xs font-bold">
+              <option value="">Tất cả 8 ấp</option>
+            </select>
+            <input id="admin-mem-search" oninput="renderAdminMembers()" placeholder="Tìm tên (không dấu)..." class="border border-slate-300 rounded-lg p-2 text-xs" />
+          </div>
+          <button onclick="restoreDefaultMembers()" class="px-3 py-1.5 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold">↺ Khôi phục 76 đ/c (QĐ 2267)</button>
+        </div>
+        <div class="overflow-x-auto max-h-[520px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-800 text-white">
+              <tr>
+                <th class="p-2.5 text-center w-12">STT</th>
+                <th class="p-2.5">Họ và tên</th>
+                <th class="p-2.5 text-center">Năm sinh</th>
+                <th class="p-2.5">Chức vụ</th>
+                <th class="p-2.5">Địa bàn</th>
+                <th class="p-2.5 text-center w-32">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="admin-members-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: CÀI ĐẶT & DỮ LIỆU -->
+    <div id="admin-tab-settings" class="hidden-el grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3 h-fit">
+        <div class="text-base font-extrabold text-slate-900">🔐 Đổi mã PIN Quản trị</div>
+        <input id="new-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Nhập mã PIN mới (4-8 số)" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+        <button onclick="updateAdminPin()" class="w-full py-2.5 bg-[#0f2544] text-amber-400 font-bold rounded-lg text-sm">Lưu mã PIN mới</button>
+
+        <hr class="border-slate-200 my-2" />
+        <div class="text-base font-extrabold text-slate-900">💾 Sao lưu & Phục hồi dữ liệu</div>
+        <p class="text-xs text-slate-500">Xuất toàn bộ chốt, nhân sự và nhật ký thành file JSON để lưu trữ hoặc chuyển máy.</p>
+        <div class="flex gap-2">
+          <button onclick="exportBackupJSON()" class="flex-1 py-2.5 bg-slate-800 text-white font-bold rounded-lg text-xs">⬇️ Tải file sao lưu (.json)</button>
+          <button onclick="document.getElementById('import-json-input').click()" class="flex-1 py-2.5 bg-slate-100 border border-slate-300 text-slate-800 font-bold rounded-lg text-xs">⬆️ Nhập file sao lưu</button>
+          <input id="import-json-input" type="file" accept=".json" class="hidden-el" onchange="importBackupJSON(event)" />
+        </div>
+
+        <hr class="border-slate-200 my-2" />
+        <div class="text-base font-extrabold text-slate-900">🧹 Dọn nhật ký cũ (Dùng lâu dài)</div>
+        <p class="text-xs text-slate-500">Nên tải Excel/JSON sao lưu trước khi xóa để giải phóng dung lượng miễn phí (1GB) trên Firebase.</p>
+        <div class="flex gap-2">
+          <select id="purge-days-select" class="border border-slate-300 rounded-lg p-2 text-xs font-bold bg-white">
+            <option value="30">Cũ hơn 30 ngày</option>
+            <option value="60" selected>Cũ hơn 60 ngày</option>
+            <option value="90">Cũ hơn 90 ngày</option>
+          </select>
+          <button onclick="purgeOldLogs()" class="flex-1 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold rounded-lg text-xs">🗑️ Dọn dữ liệu cũ</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3 h-fit">
+        <div class="text-base font-extrabold text-slate-900">☁️ Cấu hình Firebase Firestore</div>
+        <p class="text-xs text-slate-500">Dán đoạn JSON/Object <code class="bg-slate-100 px-1 rounded">firebaseConfig</code> từ Firebase Console để bật đồng bộ trực tuyến (hoặc dán vào file <code class="bg-slate-100 px-1 rounded">config.js</code>).</p>
+        <textarea id="firebase-config-input" rows="6" placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "projectId": "...",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}' class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono"></textarea>
+        <div class="flex gap-2">
+          <button onclick="saveFirebaseConfigUI()" class="flex-1 py-2.5 bg-emerald-700 text-white font-bold rounded-lg text-xs">Lưu & Kết nối lại</button>
+          <button onclick="clearFirebaseConfigUI()" class="px-4 py-2.5 bg-red-50 text-red-700 font-bold rounded-lg text-xs">Xóa</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- MODAL XEM ẢNH WATERMARK -->
+<div id="modal-photo" class="hidden-el fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50" onclick="this.classList.add('hidden-el')">
+  <div class="bg-white rounded-2xl p-3 max-w-lg w-full" onclick="event.stopPropagation()">
+    <img id="modal-photo-img" class="w-full rounded-xl" />
+    <div id="modal-photo-meta" class="text-xs text-slate-700 font-semibold mt-2 text-center"></div>
+    <button onclick="document.getElementById('modal-photo').classList.add('hidden-el')" class="mt-3 w-full py-2 bg-slate-800 text-white font-bold rounded-lg text-sm">Đóng</button>
+  </div>
+</div>
+
+<!-- KHU VỰC IN THẺ MÃ QR (1 THẺ HOẶC NHIỀU THẺ A4) -->
+<div id="print-area" class="hidden-el"></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+HƯỚNG DẪN TRIỂN KHAI DÀI LÂU (0 ĐỒNG/THÁNG) - PHIÊN BẢN v3.0 (PWA)
+Hệ thống Điểm danh QR Định vị Lực lượng ANTT cơ sở - Công an xã Phú Lâm
+
+====================================================================
+QUAN TRỌNG ĐỂ DÙNG LÂU DÀI (KHÔNG BỊ HẾT HẠN SAU 24H / 30 NGÀY)
+====================================================================
+1. KHÔNG dùng link kéo-thả ẩn danh 24h của Netlify Drop:
+   - Phải ĐĂNG KÝ / ĐĂNG NHẬP tài khoản miễn phí trên GitHub, Vercel hoặc Netlify
+     rồi mới upload thư mục "app-diem-danh-antt-phulam-v3" để link tồn tại vĩnh viễn.
+2. BỎ GIỚI HẠN 30 NGÀY CỦA FIREBASE TEST MODE:
+   - Mặc định Firebase "Start in test mode" chỉ cho phép ghi dữ liệu trong 30 ngày!
+   - Sau khi tạo Firestore Database, vào tab "Rules" (Quy tắc) trên Firebase Console,
+     thay nội dung bằng đoạn sau rồi bấm "Publish" (Xuất bản):
+
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /checkpoints/{id} { allow read, write: if true; }
+         match /members/{id} { allow read, write: if true; }
+         match /logs/{id} { allow read, write: if true; }
+         match /settings/{id} { allow read, write: if true; }
+       }
+     }
+
+3. ĐỊNH KỲ MỖI THÁNG / QUÝ:
+   - Vào App Quản trị -> Xuất báo cáo Excel (KH 509) & tải file Sao lưu (.json)
+     lưu trên máy tính Công an xã.
+   - Khi cần giải phóng dung lượng miễn phí (1GB) của Firebase, vào tab
+     "Cài đặt" -> "Dọn nhật ký cũ" (> 60 hoặc 90 ngày).
+
+====================================================================
+BƯỚC 1: TẠO CƠ SỞ DỮ LIỆU FIREBASE FIRESTORE
+====================================================================
+1. Truy cập https://console.firebase.google.com -> Add project -> Tạo Firestore Database
+   (asia-southeast1 - Singapore -> Start in test mode -> nhớ cập nhật Rules ở trên).
+2. Project settings -> Your apps -> Web (</>) -> Copy đoạn "firebaseConfig".
+3. Mở App Quản trị (PIN mặc định: 1234) -> tab "Cài đặt" -> dán firebaseConfig
+   vào ô "Cấu hình Firebase Firestore" -> bấm "Lưu & Kết nối lại"
+   (hoặc dán vào file config.js trước khi upload).
+
+====================================================================
+BƯỚC 2: ĐƯA LÊN MẠNG MIỄN PHÍ (CÓ HTTPS)
+====================================================================
+- Cách A (GitHub Pages - ổn định vĩnh viễn): Tạo repository công khai -> Upload toàn bộ
+  file trong "app-diem-danh-antt-phulam-v3" -> Settings -> Pages -> Branch "main" -> Save.
+- Cách B (Netlify / Vercel): Đăng nhập tài khoản miễn phí -> Kéo thả thư mục vào.
+
+====================================================================
+BƯỚC 3: IN MÃ QR & CÀI APP TRÊN ĐIỆN THOẠI
+====================================================================
+1. Đăng nhập App Quản trị (PIN mặc định: 1234 -> vào Cài đặt để đổi PIN ngay).
+2. Vào "Chốt & In QR" -> Thêm/Sửa chốt -> Bấm "In QR" từng chốt hoặc "In TẤT CẢ thẻ QR (A4)".
+3. Anh em ANTT quét QR hoặc mở link -> Bấm "Thêm vào màn hình chính" để dùng như App.

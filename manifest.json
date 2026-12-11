@@ -1,0 +1,18 @@
+{
+  "name": "Điểm danh QR ANTT - Công an xã Phú Lâm",
+  "short_name": "ANTT Phú Lâm",
+  "description": "Hệ thống Điểm danh QR Định vị Lực lượng ANTT cơ sở - Công an xã Phú Lâm",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f2544",
+  "theme_color": "#0f2544",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./logo-bca.png",
+      "sizes": "466x373",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
