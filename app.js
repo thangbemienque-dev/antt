@@ -388,16 +388,48 @@ window.copyCurrentUrl = function () {
 };
 
 // ======================================================================
-// SMART GPS
+// SMART GPS (HIGH ACCURACY + NETWORK FALLBACK + CLEAR ERROR REASON)
 // ======================================================================
-window.refreshGPS = function () {
-  const el = document.getElementById("user-gps-status");
-  el.innerHTML = '<span>📡 Đang lấy tọa độ GPS...</span>';
+function getSmartPosition(onSuccess, onError) {
   if (!navigator.geolocation) {
-    el.innerHTML = '<span class="text-red-600">Thiết bị không hỗ trợ GPS</span>';
+    onError({ code: 0, message: "Thiết bị/trình duyệt không hỗ trợ GPS." });
     return;
   }
   navigator.geolocation.getCurrentPosition(
+    onSuccess,
+    err => {
+      if (err.code === 2 || err.code === 3) {
+        // Thử lại bằng định vị Wi-Fi / mạng khi GPS vệ tinh yếu hoặc trên máy tính
+        navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 60000
+        });
+      } else {
+        onError(err);
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+  );
+}
+
+function getGPSErrorMessage(err) {
+  if (err?.code === 1) {
+    return "Chưa cấp quyền Vị trí (bấm ổ khóa 🔒 cạnh thanh địa chỉ → Cho phép Vị trí)";
+  }
+  if (err?.code === 2) {
+    return "Thiết bị đang tắt Dịch vụ Vị trí (Location) hoặc không có sóng GPS";
+  }
+  if (err?.code === 3) {
+    return "Hết thời gian chờ tín hiệu GPS — hãy ra chỗ thoáng hoặc thử lại";
+  }
+  return err?.message || "Không lấy được tọa độ GPS";
+}
+
+window.refreshGPS = function () {
+  const el = document.getElementById("user-gps-status");
+  el.innerHTML = '<span>📡 Đang lấy tọa độ GPS...</span>';
+  getSmartPosition(
     pos => {
       state.currentGPS = {
         lat: pos.coords.latitude,
@@ -406,11 +438,9 @@ window.refreshGPS = function () {
       };
       updateGPSBadge();
     },
-    () => {
-      el.innerHTML =
-        '<span class="text-amber-700">⚠️ Chưa cấp quyền GPS</span><button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold">Thử lại</button>';
-    },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    err => {
+      el.innerHTML = `<span class="text-amber-700">⚠️ ${getGPSErrorMessage(err)}</span><button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold shrink-0">Thử lại</button>`;
+    }
   );
 };
 
@@ -1061,12 +1091,12 @@ function renderCheckpointsUI() {
 }
 
 window.fillCurrentGPSForCP = function () {
-  navigator.geolocation.getCurrentPosition(
+  getSmartPosition(
     pos => {
       document.getElementById("cp-lat").value = pos.coords.latitude.toFixed(6);
       document.getElementById("cp-lng").value = pos.coords.longitude.toFixed(6);
     },
-    () => alert("Không lấy được GPS hiện tại.")
+    err => alert("Không lấy được GPS: " + getGPSErrorMessage(err))
   );
 };
 
