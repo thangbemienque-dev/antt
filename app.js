@@ -61,7 +61,8 @@ const state = {
   facingMode: "environment",
   stream: null,
   lockedChotId: null,
-  manualCheckpointSelected: false
+  manualCheckpointSelected: false,
+  gpsWatchId: null
 };
 
 // ======================================================================
@@ -319,6 +320,7 @@ async function initData() {
 // ======================================================================
 window.goHome = function () {
   stopCamera();
+  stopGPSWatch();
   document.getElementById("view-home").classList.remove("hidden-el");
   document.getElementById("view-user").classList.add("hidden-el");
   document.getElementById("view-admin").classList.add("hidden-el");
@@ -391,6 +393,13 @@ window.copyCurrentUrl = function () {
 // ======================================================================
 // SMART GPS (HIGH ACCURACY + NETWORK FALLBACK + CLEAR ERROR REASON)
 // ======================================================================
+function stopGPSWatch() {
+  if (state.gpsWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(state.gpsWatchId);
+    state.gpsWatchId = null;
+  }
+}
+
 function getSmartPosition(onSuccess, onError) {
   if (!navigator.geolocation) {
     onError({ code: 0, message: "Thiết bị/trình duyệt không hỗ trợ GPS." });
@@ -400,17 +409,16 @@ function getSmartPosition(onSuccess, onError) {
     onSuccess,
     err => {
       if (err.code === 2 || err.code === 3) {
-        // Thử lại bằng định vị Wi-Fi / mạng khi GPS vệ tinh yếu hoặc trên máy tính
         navigator.geolocation.getCurrentPosition(onSuccess, onError, {
           enableHighAccuracy: false,
-          timeout: 10000,
+          timeout: 15000,
           maximumAge: 60000
         });
       } else {
         onError(err);
       }
     },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 }
   );
 }
 
@@ -419,7 +427,7 @@ function getGPSErrorMessage(err) {
     return "Chưa cấp quyền Vị trí (bấm ổ khóa 🔒 cạnh thanh địa chỉ → Cho phép Vị trí)";
   }
   if (err?.code === 2) {
-    return "Thiết bị đang tắt Dịch vụ Vị trí (Location) hoặc không có sóng GPS";
+    return "Thiết bị đang tắt Dịch vụ Vị trí (Location) hoặc máy tính không có GPS";
   }
   if (err?.code === 3) {
     return "Hết thời gian chờ tín hiệu GPS — hãy ra chỗ thoáng hoặc thử lại";
@@ -427,35 +435,54 @@ function getGPSErrorMessage(err) {
   return err?.message || "Không lấy được tọa độ GPS";
 }
 
+function applyGPSFix(pos) {
+  state.currentGPS = {
+    lat: pos.coords.latitude,
+    lng: pos.coords.longitude,
+    accuracy: Math.round(pos.coords.accuracy || 0)
+  };
+  if (!state.lockedChotId && !state.manualCheckpointSelected && state.checkpoints.length > 1) {
+    let bestCp = state.checkpoints[0];
+    let bestDist = Infinity;
+    state.checkpoints.forEach(c => {
+      const d = haversineMeters(state.currentGPS.lat, state.currentGPS.lng, c.lat, c.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        bestCp = c;
+      }
+    });
+    const sel = document.getElementById("user-checkpoint-select");
+    if (sel && bestCp) sel.value = bestCp.id;
+  }
+  updateGPSBadge();
+}
+
 window.refreshGPS = function () {
   const el = document.getElementById("user-gps-status");
-  el.innerHTML = '<span>📡 Đang lấy tọa độ GPS...</span>';
-  getSmartPosition(
-    pos => {
-      state.currentGPS = {
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-        accuracy: Math.round(pos.coords.accuracy || 0)
-      };
-      // Tự động chọn chốt gần nhất nếu không bị khóa bởi QR (?chot=) và người dùng chưa tự đổi chốt
-      if (!state.lockedChotId && !state.manualCheckpointSelected && state.checkpoints.length > 1) {
-        let bestCp = state.checkpoints[0];
-        let bestDist = Infinity;
-        state.checkpoints.forEach(c => {
-          const d = haversineMeters(state.currentGPS.lat, state.currentGPS.lng, c.lat, c.lng);
-          if (d < bestDist) {
-            bestDist = d;
-            bestCp = c;
-          }
-        });
-        const sel = document.getElementById("user-checkpoint-select");
-        if (sel && bestCp) sel.value = bestCp.id;
-      }
-      updateGPSBadge();
-    },
+  el.innerHTML = '<span>📡 Đang bắt sóng GPS...</span>';
+  stopGPSWatch();
+  if (!navigator.geolocation) {
+    el.innerHTML = '<span class="text-red-600">Thiết bị không hỗ trợ GPS</span>';
+    return;
+  }
+  // Dùng watchPosition để GPS liên tục cải thiện độ chính xác trên điện thoại
+  state.gpsWatchId = navigator.geolocation.watchPosition(
+    pos => applyGPSFix(pos),
     err => {
-      el.innerHTML = `<span class="text-amber-700">⚠️ ${getGPSErrorMessage(err)}</span><button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold shrink-0">Thử lại</button>`;
-    }
+      if (err.code === 2 || err.code === 3) {
+        // Fallback sang định vị mạng/Wi-Fi nếu GPS vệ tinh yếu
+        navigator.geolocation.getCurrentPosition(
+          pos => applyGPSFix(pos),
+          err2 => {
+            el.innerHTML = `<span class="text-amber-700">⚠️ ${getGPSErrorMessage(err2)}</span><button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold shrink-0">Thử lại</button>`;
+          },
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+        );
+      } else {
+        el.innerHTML = `<span class="text-amber-700">⚠️ ${getGPSErrorMessage(err)}</span><button onclick="refreshGPS()" class="text-xs text-blue-700 underline font-bold shrink-0">Thử lại</button>`;
+      }
+    },
+    { enableHighAccuracy: true, timeout: 25000, maximumAge: 15000 }
   );
 };
 
@@ -1161,6 +1188,15 @@ function renderCheckpointsUI() {
     })
     .join("");
 }
+
+window.parseGoogleMapsCoord = function (text) {
+  if (!text) return;
+  const m = text.match(/(-?\d{1,2}\.\d{3,})\s*[,\s]\s*(-?\d{1,3}\.\d{3,})/);
+  if (m) {
+    document.getElementById("cp-lat").value = parseFloat(m[1]).toFixed(6);
+    document.getElementById("cp-lng").value = parseFloat(m[2]).toFixed(6);
+  }
+};
 
 window.fillCurrentGPSForCP = function () {
   getSmartPosition(

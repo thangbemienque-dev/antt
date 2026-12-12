@@ -395,6 +395,7 @@
         <input type="hidden" id="cp-edit-id" value="" />
         <input id="cp-name" placeholder="Tên chốt (VD: Chốt Chợ Phú Lâm)" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
         <input id="cp-address" placeholder="Địa chỉ / Mô tả vị trí" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+        <input id="cp-gmaps-paste" oninput="parseGoogleMapsCoord(this.value)" placeholder="🗺️ Dán tọa độ hoặc link Google Maps để tự điền..." class="w-full border border-blue-200 bg-blue-50/50 rounded-lg p-2 text-xs" />
         <div class="grid grid-cols-2 gap-2">
           <input id="cp-lat" type="number" step="any" placeholder="Vĩ độ (Lat)" class="border border-slate-300 rounded-lg p-2.5 text-sm" />
           <input id="cp-lng" type="number" step="any" placeholder="Kinh độ (Lng)" class="border border-slate-300 rounded-lg p-2.5 text-sm" />
